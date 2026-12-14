@@ -17,6 +17,7 @@ import {
   selfIntersects,
   toWorld,
 } from './model.ts'
+import { restoreTraceImage } from './trace-image.ts'
 
 export const FORMAT = 'kok-world-blueprint'
 export const VERSION = '1.0.0'
@@ -485,6 +486,10 @@ export function importProject(input: unknown): Project {
           ? s.calibration
           : 1,
     }
+  }
+  if (input.format === 'kok-editor-project') {
+    const traceImage = restoreTraceImage(data.traceImage)
+    if (traceImage) p.traceImage = traceImage
   }
   if (input.format === FORMAT) {
     const valid = new Set(p.objects.map((o) => o.id))

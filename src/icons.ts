@@ -4,6 +4,8 @@ const paths: Record<string, string> = {
   save: 'M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-7h8v7',
   download: 'M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5',
   upload: 'M12 16V4m-4 4 4-4 4 4M4 16v5h16v-5',
+  image:
+    'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6m-4-9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z',
   chevron: 'm8 10 4 4 4-4',
   chevronright: 'm10 7 5 5-5 5',
   undo: 'M8 6 3 11l5 5m-5-5h11a5 5 0 0 1 5 5v2',

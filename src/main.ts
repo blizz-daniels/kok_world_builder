@@ -53,6 +53,14 @@ import {
   transformMarkup,
 } from './render.ts'
 import { icon } from './icons.ts'
+import {
+  readTraceImage,
+  traceImageOpacity,
+  TRACE_IMAGE_ACCEPT,
+  TRACE_IMAGE_DEFAULT_OPACITY,
+  TRACE_IMAGE_MAX_OPACITY,
+  TRACE_IMAGE_MIN_OPACITY,
+} from './trace-image.ts'
 
 const q = <T extends Element = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
@@ -142,7 +150,7 @@ app.innerHTML = `
   ${bar('project-menu', 'File', 'folder')}${divider}
   ${toolButton('undo', 'Undo (Ctrl+Z)')}${toolButton('redo', 'Redo (Ctrl+Shift+Z)')}${divider}
   ${toolButton('copy', 'Copy (Ctrl+C)')}${toolButton('paste', 'Paste (Ctrl+V)')}${toolButton('duplicate', 'Duplicate (Ctrl+D)', 'box')}${toolButton('delete', 'Delete selected', 'trash')}${divider}
-  ${bar('grid-menu', 'Grid', 'grid')}${bar('snap', 'Snap', 'snap')}${divider}
+  ${bar('grid-menu', 'Grid', 'grid')}${bar('snap', 'Snap', 'snap')}${bar('trace-image', 'Trace image', 'image')}${divider}
   ${toolButton('zoom-out', 'Zoom out', 'minus')}<button type="button" class="zoom-read" data-action="fit" title="Fit map"></button>${toolButton('zoom-in', 'Zoom in', 'plus')}${toolButton('fit', 'Fit world', 'fit')}
   <span class="spacer"></span><div class="tools-end">${bar('project-settings', 'Settings', 'settings')}${bar('validate', 'Validate', 'shield')}${toolButton('help', 'Keyboard shortcuts', 'help')}</div>
 </nav>
@@ -156,7 +164,7 @@ app.innerHTML = `
         <pattern id="grid-pattern" patternUnits="userSpaceOnUse"><path id="grid-line" fill="none" stroke="#a7b19a" stroke-opacity=".21" vector-effect="non-scaling-stroke" stroke-width=".6"/></pattern>
         <pattern id="ground-texture" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M2 5h.6m11 8h.5m5 4h.8M7 19h.5" stroke="#adb59a" stroke-opacity=".14" stroke-width="1.1"/></pattern>
       </defs>
-      <g id="map-root"><rect id="world-bg" fill="#424a3d"/><rect id="world-texture" fill="url(#ground-texture)" pointer-events="none"/>
+      <g id="map-root"><rect id="world-bg" fill="#424a3d"/><image id="trace-background" preserveAspectRatio="xMidYMid meet" pointer-events="none" aria-hidden="true"/><rect id="world-texture" fill="url(#ground-texture)" pointer-events="none"/>
       <g id="map-layers"></g><rect id="grid" fill="url(#grid-pattern)" pointer-events="none"/><rect id="boundary" fill="none" stroke="#adb59b" stroke-opacity=".7" vector-effect="non-scaling-stroke" pointer-events="none"/><g id="map-labels" pointer-events="none"></g><g id="overlay"></g></g>
     </svg>
     <span class="ruler-corner">m</span><div class="ruler-top"><svg id="ruler-x" aria-hidden="true"></svg></div><div class="ruler-left"><svg id="ruler-z" aria-hidden="true"></svg></div>
@@ -472,7 +480,13 @@ function renderMap() {
   denseFoliage = project.objects.length >= 1600 && camera.zoom < 1.4
   const [x, , z] = project.world.origin
   const { width, length } = project.world
-  for (const key of ['world-bg', 'world-texture', 'boundary', 'grid']) {
+  for (const key of [
+    'world-bg',
+    'trace-background',
+    'world-texture',
+    'boundary',
+    'grid',
+  ]) {
     const el = q('#' + key)
     for (const [attr, value] of Object.entries({
       x,
@@ -482,6 +496,17 @@ function renderMap() {
     }))
       el.setAttribute(attr, String(value))
   }
+  const trace = project.traceImage
+  const background = q<SVGImageElement>('#trace-background')
+  if (trace) {
+    if (background.getAttribute('href') !== trace.dataUrl)
+      background.setAttribute('href', trace.dataUrl)
+    background.setAttribute('opacity', String(trace.opacity / 100))
+    background.setAttribute('visibility', trace.visible ? 'visible' : 'hidden')
+  } else {
+    background.removeAttribute('href')
+  }
+  q('[data-action="trace-image"]').classList.toggle('active', !!trace?.visible)
   const grid = project.settings.grid
   for (const [attr, value] of Object.entries({
     x,
@@ -2369,6 +2394,75 @@ const formSelect = (
     '<select ',
     '<select name="' + name + '" ',
   )
+function traceImageDialog() {
+  const target = project
+  const current = target.traceImage
+  const opacity = current?.opacity ?? TRACE_IMAGE_DEFAULT_OPACITY
+  showDialog(
+    'Trace image',
+    '<p class="caption">Use a faded image as a guide while placing objects. The image fits inside the world bounds.</p>' +
+      (current
+        ? '<p class="caption trace-filename">Current image · ' +
+          esc(current.name) +
+          '</p>'
+        : '') +
+      '<label class="field"><span>' +
+      (current ? 'Replace image' : 'Choose image') +
+      ' (PNG, JPEG, or WebP)</span><input name="image" type="file" accept="' +
+      TRACE_IMAGE_ACCEPT +
+      '"' +
+      (current ? '' : ' required') +
+      '></label>' +
+      '<label class="field"><span>Opacity · <output id="trace-opacity">' +
+      opacity +
+      '%</output></span>' +
+      '<input type="range" name="opacity" aria-label="Opacity" min="' +
+      TRACE_IMAGE_MIN_OPACITY +
+      '" max="' +
+      TRACE_IMAGE_MAX_OPACITY +
+      '" value="' +
+      opacity +
+      '"></label>' +
+      formCheck('Show trace image', 'visible', current?.visible ?? true) +
+      (current ? action('remove-trace-image', 'Remove image', 'trash') : '') +
+      '<p class="trace-error" role="alert" hidden></p>',
+    async (data) => {
+      const form = dialog.querySelector('form')!
+      const error = form.querySelector<HTMLElement>('.trace-error')!
+      const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!
+      error.hidden = true
+      submit.disabled = true
+      const file = data.get('image') as File
+      try {
+        const dataUrl = file.name
+          ? await readTraceImage(file)
+          : current?.dataUrl
+        if (!form.isConnected || !dialog.open || project !== target || !dataUrl)
+          return false
+        edit(() => {
+          project.traceImage = {
+            name: file.name || current!.name,
+            dataUrl,
+            opacity: traceImageOpacity(Number(data.get('opacity'))),
+            visible: data.has('visible'),
+          }
+        })
+      } catch (reason) {
+        error.textContent =
+          reason instanceof Error ? reason.message : 'Could not open the image.'
+        error.hidden = false
+        return false
+      } finally {
+        submit.disabled = false
+      }
+    },
+  )
+  const slider = q<HTMLInputElement>('#dialog input[name="opacity"]')
+  const output = q('#trace-opacity')
+  slider.addEventListener('input', () => {
+    output.textContent = slider.value + '%'
+  })
+}
 function askConfirm(
   title: string,
   description: string,
@@ -2717,6 +2811,18 @@ async function execute(command: string, anchor: Element) {
   }
   if (name === 'projects') {
     await openProjects()
+    return
+  }
+  if (name === 'trace-image') {
+    traceImageDialog()
+    return
+  }
+  if (name === 'remove-trace-image') {
+    if (project.traceImage)
+      edit(() => {
+        delete project.traceImage
+      })
+    dialog.close()
     return
   }
   if (name === 'project-menu') {

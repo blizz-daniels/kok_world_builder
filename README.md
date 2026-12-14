@@ -19,6 +19,7 @@ The editor runs without a backend. The production build caches its application a
 ## Edit a map
 
 - Search the asset library, then drag a symbol onto the canvas or choose it and click to place it. The **Layers** tab controls visibility, locking, names, and draw order.
+- Choose **Trace image** in the toolbar to place a PNG, JPEG, or WebP guide behind the map. It fits within the world bounds at 30% opacity by default. Use the same control to adjust opacity, hide, replace, or remove it. The guide is saved with the editable project and omitted from blueprint and SVG map exports.
 - Drag an object to move it. Corner handles resize it and the top handle rotates it. Hold **Shift** to extend the selection or constrain a transform. Drag a box on empty space to select multiple objects. Hold **Space** while dragging to pan, or scroll to zoom. Hold **Alt** to bypass snapping temporarily.
 - With **Edit vertices**, drag a vertex, double-click an edge to insert one, or select a vertex and press **Delete**. Press **Enter** to finish a drawn polygon, path, district, or road.
 - Use **Validate → Connect crossings** to create shared road nodes. With a road selected, the action applies to its crossings. Roads preserve authored control points, and curved roads are sampled for SVG and navigation. Set width, lane count, traffic direction, condition, and roadside features in the inspector. Use elevation to separate grade-separated roads.

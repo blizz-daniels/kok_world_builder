@@ -948,6 +948,16 @@ dialog::backdrop {
   max-height: 65vh;
   overflow: auto;
 }
+.trace-filename {
+  overflow-wrap: anywhere;
+}
+.dialog-body input[name='opacity'] {
+  accent-color: var(--accent);
+}
+.trace-error {
+  color: #ffc2b0;
+  font-size: 12px;
+}
 .dialog-foot {
   padding: 10px 16px 14px;
   display: flex;

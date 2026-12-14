@@ -64,6 +64,18 @@ test('pixel coordinates convert through camera zoom and offset independently of 
     [120, 200],
   )
 })
+test('trace images stay in editable projects and retain their opacity limit', () => {
+  const project = newProject()
+  const dataUrl = 'data:image/png;base64,AA=='
+  project.traceImage = { name: 'guide.png', dataUrl, opacity: 30, visible: false }
+  const restored = importProject(serializeProject(project))
+  assert.deepEqual(restored.traceImage, project.traceImage)
+  assert.equal('traceImage' in exportBlueprint(project), false)
+  project.traceImage.opacity = 100
+  assert.equal(importProject(serializeProject(project)).traceImage?.opacity, 75)
+  project.traceImage.dataUrl = 'https://example.com/guide.png'
+  assert.equal(importProject(serializeProject(project)).traceImage, undefined)
+})
 test('world transform and its inverse preserve irregular local footprints', () => {
   const o = makeObject(template('Communal apartment'), 100, 200)
   o.transform.rotationY = 90

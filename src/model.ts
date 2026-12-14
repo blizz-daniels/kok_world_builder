@@ -56,6 +56,12 @@ export interface Template {
   metadata?: Record<string, unknown>
   members?: MapObject[]
 }
+export interface TraceImage {
+  name: string
+  dataUrl: string
+  opacity: number
+  visible: boolean
+}
 export interface Project {
   id: string
   name: string
@@ -72,6 +78,7 @@ export interface Project {
   layers: Layer[]
   objects: MapObject[]
   custom: Template[]
+  traceImage?: TraceImage
   settings: {
     grid: number
     showGrid: boolean
