@@ -1,0 +1,22 @@
+{
+  "name": "kok-world-blueprint-editor",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-transform-types --disable-warning=ExperimentalWarning --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/three": "^0.183.0",
+    "ajv": "^8.17.1",
+    "three": "^0.183.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

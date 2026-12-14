@@ -1,0 +1,628 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://kings-of-kala.example/schemas/kok-world-blueprint-1.0.0.json",
+  "title": "KoK World Blueprint 1.0.0",
+  "description": "All geometry uses metres on the X/Z plane. Object points are local and positive rotation turns +X toward +Z.",
+  "$defs": {
+    "object": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "subcategory",
+        "layerId",
+        "districtId",
+        "transform",
+        "geometry",
+        "dimensions",
+        "asset",
+        "properties",
+        "metadata"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subcategory": {
+          "type": "string"
+        },
+        "layerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "districtId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "groupId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transform": {
+          "type": "object",
+          "required": [
+            "position",
+            "rotationY",
+            "scale"
+          ],
+          "properties": {
+            "position": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "rotationY": {
+              "type": "number"
+            },
+            "scale": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "geometry": {
+          "type": "object",
+          "required": [
+            "type",
+            "coordinateSpace"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "rectangle",
+                "circle",
+                "ellipse",
+                "polygon",
+                "polyline",
+                "path",
+                "point",
+                "region"
+              ]
+            },
+            "coordinateSpace": {
+              "const": "local-xz"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "polygon",
+                      "region"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "required": [
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "minItems": 3
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "polyline",
+                      "path"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "then": {
+                "required": [
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "dimensions": {
+          "type": "object",
+          "required": [
+            "width",
+            "length",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "length": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "asset": {
+          "type": "object",
+          "required": [
+            "templateId",
+            "modelId",
+            "modelUri",
+            "placementOffset",
+            "rotationOffset"
+          ],
+          "properties": {
+            "templateId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "modelId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "modelUri": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "placementOffset": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "rotationOffset": {
+              "type": "number"
+            },
+            "modelScale": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "properties": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object"
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "visible",
+        "locked"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "group",
+        "layerId",
+        "type",
+        "size"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "group": {
+          "type": "string"
+        },
+        "layerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "rectangle",
+            "circle",
+            "ellipse",
+            "polygon",
+            "polyline",
+            "path",
+            "point",
+            "region"
+          ]
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "modelUri": {
+          "type": "string"
+        },
+        "metadata": {
+          "type": "object"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "position"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "id",
+        "roadId",
+        "from",
+        "to",
+        "centerline",
+        "length",
+        "direction",
+        "lanes",
+        "speedLimit"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roadId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "centerline": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          },
+          "minItems": 2
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "direction": {
+          "enum": [
+            "two-way",
+            "one-way",
+            "reverse"
+          ]
+        },
+        "lanes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "speedLimit": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "metadata",
+    "world",
+    "layers",
+    "districts",
+    "assetDefinitions",
+    "objects",
+    "roadNetwork",
+    "navigation",
+    "gameplay"
+  ],
+  "properties": {
+    "format": {
+      "const": "kok-world-blueprint"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "projectId",
+        "name",
+        "region",
+        "description"
+      ],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "world": {
+      "type": "object",
+      "required": [
+        "units",
+        "width",
+        "length",
+        "origin",
+        "coordinateSystem",
+        "rotationUnit"
+      ],
+      "properties": {
+        "units": {
+          "const": "meters"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "origin": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number"
+          }
+        },
+        "coordinateSystem": {
+          "const": "threejs-xz"
+        },
+        "rotationUnit": {
+          "const": "degrees"
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/layer"
+      }
+    },
+    "districts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/object"
+      }
+    },
+    "assetDefinitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/object"
+      }
+    },
+    "roadNetwork": {
+      "type": "object",
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      }
+    },
+    "navigation": {
+      "type": "object",
+      "required": [
+        "pedestrianPaths",
+        "vehiclePaths"
+      ],
+      "properties": {
+        "pedestrianPaths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "vehiclePaths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "gameplay": {
+      "type": "object",
+      "required": [
+        "spawnPoints",
+        "triggers",
+        "interactions"
+      ],
+      "properties": {
+        "spawnPoints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "interactions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
