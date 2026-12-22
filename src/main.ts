@@ -9,7 +9,7 @@ import {
   isLine,
   makeObject,
   nearestOn,
-  newProject,
+  newProject, enablePrecision, nudge, placement, sceneTemplate,
   outline,
   overlaps,
   pointGeometry,
@@ -354,15 +354,6 @@ function setTool(next: Tool) {
 }
 const worldPoint = (e: MouseEvent) =>
   projectPoint(e.clientX, e.clientY, canvas.getBoundingClientRect(), camera)
-const quantize = (p: Point): Point => {
-  if (!project.settings.snap) return p.map((x) => +x.toFixed(3)) as Point
-  const grid = project.settings.grid
-  const [x, , z] = project.world.origin
-  return [
-    x + Math.round((p[0] - x) / grid) * grid,
-    z + Math.round((p[1] - z) / grid) * grid,
-  ]
-}
 function view(focus?: ReturnType<typeof bounds>) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -844,7 +835,7 @@ function renderStatus() {
     ' × ' +
     project.world.length.toLocaleString() +
     ' m'
-  q('#status-grid').textContent = 'Grid ' + project.settings.grid + ' m'
+  q('#status-grid').textContent = project.settings.snap ? 'Snap · ' + project.settings.grid + ' m' : 'Free placement'
   const labels: Record<Tool, string> = {
     select: 'Select',
     hand: 'Pan',
@@ -886,7 +877,11 @@ function renderStatus() {
     freehand: 'Drag to draw a footprint',
   }
   q('#map-hint').textContent = hints[tool] ?? 'Drag on the map to draw'
-  q('[data-action=snap]').classList.toggle('active', project.settings.snap)
+  const snap = q('[data-action=snap]')
+  snap.classList.toggle('active', project.settings.snap)
+  snap.setAttribute('aria-pressed', String(project.settings.snap))
+  snap.title = project.settings.snap ? 'Switch to free placement' : 'Snap to the grid'
+  snap.querySelector('.toolbar-text')!.textContent = project.settings.snap ? 'Snap' : 'Free'
   q('[data-action=grid-menu]').classList.toggle(
     'active',
     project.settings.showGrid,
@@ -1706,7 +1701,7 @@ type Drag = {
 }
 let drag: Drag | null = null
 const pixel = (e: MouseEvent): Point => [e.clientX, e.clientY]
-const snapping = (p: Point, e: MouseEvent) => (e.altKey ? p : quantize(p))
+const snapping = (p: Point, e: MouseEvent) => placement(p, project, e.altKey)
 const index = () => (mapIndex ??= new SpatialIndex(project.objects))
 function useAsset(t: Template, p: Point) {
   const fallback =
@@ -2140,7 +2135,7 @@ function pointerDown(e: PointerEvent) {
 function pointerMove(e: PointerEvent) {
   cursor = worldPoint(e)
   q('#coords').textContent =
-    'X ' + cursor[0].toFixed(1) + '  Z ' + cursor[1].toFixed(1) + ' m'
+    'X ' + cursor[0].toFixed(3) + '  Z ' + cursor[1].toFixed(3) + ' m'
   if (!drag) {
     if (draft.length || tool === 'brush') renderOverlay()
     return
@@ -2185,7 +2180,7 @@ function pointerMove(e: PointerEvent) {
     drag.last = cursor
     return
   }
-  if (moved < 3 && !drag.changed) return
+  if (moved < (drag.kind === 'move' ? 1 : 3) && !drag.changed) return
   if (!drag.changed) {
     checkpoint()
     drag.changed = true
@@ -2480,7 +2475,7 @@ function askConfirm(
 }
 async function switchProject(p: Project, nextSelected?: string) {
   if (project.id !== p.id) await saveNow()
-  project = p
+  project = enablePrecision(p)
   past = []
   future = []
   draft = []
@@ -2753,7 +2748,7 @@ function paste(duplicate = false) {
         b.x + project.settings.grid / 2,
         b.z + project.settings.grid / 2,
       ] as Point)
-    : quantize(cursor)
+    : placement(cursor, project)
   const dx = target[0] - b.x,
     dz = target[1] - b.z,
     groups = new Map<string, string>()
@@ -2834,6 +2829,7 @@ async function execute(command: string, anchor: Element) {
         menuItem('export-project', 'Download project JSON', 'download') +
         '<div class="menu-divider"></div>' +
         menuItem('import-json', 'Import JSON', 'upload') +
+        menuItem('import-scene', 'Place building scene', 'box') +
         menuItem('import-svg', 'Import SVG geometry', 'upload') +
         '<div class="menu-divider"></div>' +
         menuItem('reset-demo', 'Reset Kalagun demo', 'undo'),
@@ -3057,14 +3053,14 @@ async function execute(command: string, anchor: Element) {
   if (name === 'help') {
     showDialog(
       'Editor shortcuts',
-      '<p class="caption">V Select · H Pan · R Rectangle · P Polygon · E Vertices · B Vegetation brush<br>Space + drag Pan · Mouse wheel Zoom · Shift-click Add to selection<br>Alt Temporarily bypass snapping · Double-click an edge Insert a vertex<br>Enter Finish drawing · Escape Cancel tool · Delete Remove selection<br>Ctrl/Cmd + S Save · Z Undo · Shift+Z Redo · C Copy · V Paste · D Duplicate</p>',
+      '<p class="caption">V Select · H Pan · R Rectangle · P Polygon · E Vertices · B Vegetation brush<br>Space + drag Pan · Mouse wheel Zoom · Shift-click Add to selection<br>Arrows Nudge 1 pixel · Shift + arrows 10 pixels · Alt Bypass snapping · Double-click an edge Insert a vertex<br>Enter Finish drawing · Escape Cancel tool · Delete Remove selection<br>Ctrl/Cmd + S Save · Z Undo · Shift+Z Redo · C Copy · V Paste · D Duplicate</p>',
     )
     return
   }
-  if (name === 'import-json' || name === 'import-svg') {
+  if (name === 'import-json' || name === 'import-scene' || name === 'import-svg') {
     const field = q<HTMLInputElement>('#file')
     field.accept =
-      name === 'import-json' ? '.json,application/json' : '.svg,image/svg+xml'
+      name !== 'import-svg' ? '.json,application/json' : '.svg,image/svg+xml'
     field.dataset.kind = name
     field.value = ''
     field.click()
@@ -3418,7 +3414,19 @@ app.addEventListener('change', (e) => {
           if (dialog.open) dialog.close()
           importSvgDocument(data)
         } else {
-          const imported = importProject(JSON.parse(data))
+          const payload=JSON.parse(data)
+          if (payload?.format==='kok-scene' || control.dataset.kind==='import-scene') {
+            const scene=sceneTemplate(payload)
+            if(dialog.open)dialog.close()
+            expandedGroups.add('Scenes')
+            search='';leftTab='assets'
+            edit(()=>project.custom.push(scene))
+            assetChoice=scene.id
+            setTool('placement')
+            message('Tap the map to place '+scene.name+' · keep '+scene.modelUri+' with the exported blueprint')
+            return
+          }
+          const imported = importProject(payload)
           if (
             (await listProjects().catch(() => [])).some(
               (p) => p.id === imported.id,
@@ -3565,6 +3573,17 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  const arrows: Record<string, Point> = {
+    ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0],
+  }
+  const step = arrows[e.key]
+  if (step && !drag && tool === 'select' && !e.altKey) {
+    const movable = editableSelection()
+    if (!movable.length) return
+    e.preventDefault()
+    edit(() => nudge(movable, step, camera.zoom / (e.shiftKey ? 10 : 1)))
+    return
+  }
   if (key === 'escape') {
     popup.hidden = true
     setTool('select')
@@ -3624,7 +3643,7 @@ async function launch() {
     const key = localStorage.getItem('kok-last-project')
     const p = (await listProjects()).find((item) => item.id === key)
     if (p) {
-      project = p
+      project = enablePrecision(p)
       selected = new Set(
         p.id === DEMO_ID && p.objects.some((o) => o.id === initial.selected)
           ? [initial.selected]

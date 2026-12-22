@@ -480,7 +480,8 @@ export function importProject(input: unknown): Project {
     p.settings = {
       grid: typeof s.grid === 'number' && s.grid > 0 ? s.grid : 25,
       showGrid: s.showGrid !== false,
-      snap: s.snap !== false,
+      snap: s.snap === true,
+      precisionPlacement: s.precisionPlacement === true,
       calibration:
         typeof s.calibration === 'number' && s.calibration > 0
           ? s.calibration

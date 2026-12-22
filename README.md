@@ -70,3 +70,9 @@ Import the GitHub repository as a Vercel project. The checked-in configuration s
 ## Performance check
 
 A production build was exercised in headless Chromium at 1440 × 900 on a five-vCPU AMD EPYC Cloud machine. The fixture contained 5,000 editable objects and was weighted toward vegetation. Import took about 219 ms from file selection to the updated object count. Across 90 animated pan frames at fit zoom, frame intervals measured 16.7 ms median and 33.3 ms at the 95th percentile. Dense foliage is batched at distant zoom and remains individually selectable and exportable. Performance on a physical 4 GB machine remains unmeasured.
+
+### Precision placement
+
+Free placement is the default. The grid can remain visible as a guide. Click Free to enable snapping, or hold Alt to bypass it. Arrow keys move an editable selection by one screen pixel at the current zoom. Shift moves ten. Older projects with the default 25 m snap switch to free once. Existing coordinates remain unchanged.
+
+In Building Creator, download both Scene GLB and Scene JSON. Choose **File → Place building scene** and select the JSON, then click the map to place it. Scenes appear as reusable footprints in the Scenes group. The footprint covers all geometry, including outdoor props. Placement centres the bounds at your click and preserves the model's pivot offset. Keep the matching GLB beside the world blueprint for the engine loader. The map stores a relative reference.

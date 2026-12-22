@@ -83,6 +83,7 @@ export interface Project {
     grid: number
     showGrid: boolean
     snap: boolean
+    precisionPlacement?: boolean
     calibration: number
   }
 }
@@ -130,7 +131,7 @@ export const newProject = (name = 'Untitled project'): Project => ({
   })),
   objects: [],
   custom: [],
-  settings: { grid: 25, showGrid: true, snap: true, calibration: 1 },
+  settings: { grid: 25, showGrid: true, snap: false, precisionPlacement: true, calibration: 1 },
 })
 export const pointGeometry = (
   type: GeometryType,
@@ -142,6 +143,8 @@ export const pointGeometry = (
 })
 export function makeObject(t: Template, x: number, z: number): MapObject {
   const [width, length, height] = t.size
+  const offset = t.metadata?.modelOffset
+  const scene = t.group==='Scenes' && Array.isArray(offset) && offset.length===3 && offset.every(Number.isFinite)
   const footprint: Point[] = [
     [-width / 2, -length / 2],
     [width / 2, -length / 2],
@@ -179,7 +182,7 @@ export function makeObject(t: Template, x: number, z: number): MapObject {
       architecturalStyle: 'Local vernacular',
       roofType: 'hip',
       entrances: [],
-      interiorAvailable: false,
+      interiorAvailable: scene,
       surface: 'concrete',
     })
   if (t.category === 'road')
@@ -230,7 +233,7 @@ export function makeObject(t: Template, x: number, z: number): MapObject {
       templateId: t.id,
       modelId: null,
       modelUri: t.modelUri ?? null,
-      placementOffset: [0, 0, 0],
+      placementOffset: scene ? [...offset] as Vec : [0, 0, 0],
       rotationOffset: 0,
       modelScale: [1, 1, 1],
     },
@@ -494,5 +497,49 @@ export function random(seed: number) {
   return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
+  }
+}
+
+/** Old projects inherited 25 m snapping. Preserve deliberately finer grids. */
+export function enablePrecision(p: Project) {
+  const s = p.settings
+  if (!s.precisionPlacement && s.grid === 25) s.snap = false
+  s.precisionPlacement = true
+  return p
+}
+
+export function placement(p: Point, project: Project, bypass = false): Point {
+  const { snap, grid } = project.settings
+  if (!snap || bypass) return p
+  const [x, , z] = project.world.origin
+  return [
+    x + Math.round((p[0] - x) / grid) * grid,
+    z + Math.round((p[1] - z) / grid) * grid,
+  ]
+}
+export function nudge(objects: MapObject[], delta: Point, zoom: number) {
+  for (const o of objects) {
+    o.transform.position[0] += delta[0] / zoom
+    o.transform.position[2] += delta[1] / zoom
+    if (isLine(o)) o.properties.junctions = []
+  }
+}
+
+/** A scene stays one movable instance. Its authored origin can be off centre. */
+export function sceneTemplate(data: unknown): Template {
+  const scene = data as {format:string;version:number;units:string;upAxis:string;name:string;model:string;id:string;bounds:{min:Vec;max:Vec};anchor:Vec;buildings:unknown[]}
+  const triplet = (v:unknown):v is Vec => Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)
+  if(scene?.format!=='kok-scene'||scene.version!==1||scene.units!=='meters'||scene.upAxis!=='Y'||
+    typeof scene.name!=='string'||typeof scene.id!=='string'||typeof scene.model!=='string'||!/^[a-z0-9_-]+\.scene\.glb$/i.test(scene.model)||
+    !triplet(scene.bounds?.min)||!triplet(scene.bounds?.max)||!triplet(scene.anchor)||!Array.isArray(scene.buildings))
+    throw Error('Choose a Scene JSON file from KoK Building Creator.')
+  const {min,max}=scene.bounds
+  const size:Vec=[max[0]-min[0],max[2]-min[2],max[1]-min[1]]
+  if(!size.every(n=>n>0&&n<=10000))throw Error('Scene bounds must be in metres and have positive dimensions.')
+  return {
+    name:scene.name,id:'scene-'+id(),category:'building',group:'Scenes',layerId:'buildings',
+    type:'rectangle',size,modelUri:scene.model,
+    metadata:{sceneId:scene.id,buildings:scene.buildings.length,sceneAnchor:scene.anchor,
+      modelOffset:[-(max[0]+min[0])/2,0,-(max[2]+min[2])/2]},
   }
 }
